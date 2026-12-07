@@ -1,1 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品バーコード読み取り</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body {
+  font-family: sans-serif;
+  padding: 20px;
+  text-align: center;
+}
+button {
+  padding: 12px 20px;
+  margin: 8px;
+  font-size: 16px;
+}
+input {
+  width: 90%;
+  padding: 12px;
+  font-size: 20px;
+  margin: 12px 0;
+}
+#reader {
+  width: 100%;
+  max-width: 400px;
+  margin: 15px auto;
+}
+</style>
+</head>
+<body>
 
+<h2>部品バーコード読み取り</h2>
+
+<div id="reader"></div>
+
+<button onclick="startCamera()">カメラを起動</button>
+<button onclick="stopCamera()">カメラを停止</button>
+
+<p>読み取ったバーコード番号</p>
+<input id="barcode" type="text" placeholder="読み取り結果">
+
+<script>
+let scanner = null;
+
+function startCamera() {
+  if (!window.Html5Qrcode) {
+    alert("読み取り機能を読み込めませんでした");
+    return;
+  }
+
+  if (!scanner) {
+    scanner = new Html5Qrcode("reader");
+  }
+
+  scanner.start(
+    { facingMode: "environment" },
+    {
+      fps: 10,
+      qrbox: { width: 280, height: 120 },
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.ITF
+      ]
+    },
+    function(decodedText) {
+      document.getElementById("barcode").value = decodedText;
+      stopCamera();
+    },
+    function() {}
+  ).catch(function(error) {
+    alert("カメラを起動できません: " + error);
+  });
+}
+
+function stopCamera() {
+  if (scanner) {
+    scanner.stop().catch(function() {});
+  }
+}
+</script>
+
+</body>
+</html>
