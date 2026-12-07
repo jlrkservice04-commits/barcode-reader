@@ -8,19 +8,34 @@
 <style>
 body {
   font-family: sans-serif;
-  padding: 16px;
+  padding: 12px;
   text-align: center;
 }
 button {
-  padding: 14px 22px;
+  padding: 13px 20px;
   margin: 8px;
   font-size: 17px;
 }
-#video {
+#cameraArea {
+  position: relative;
   width: 100%;
   max-width: 440px;
-  margin-top: 15px;
+  margin: 15px auto;
+}
+#video {
+  width: 100%;
+  display: block;
   background: #222;
+}
+#scanFrame {
+  position: absolute;
+  left: 5%;
+  top: 35%;
+  width: 90%;
+  height: 30%;
+  border: 3px solid #00ff66;
+  box-sizing: border-box;
+  pointer-events: none;
 }
 #barcode {
   width: 90%;
@@ -29,25 +44,26 @@ button {
   margin-top: 10px;
 }
 #status {
-  margin: 15px;
   font-size: 16px;
+  margin: 15px;
 }
 </style>
 </head>
 <body>
 
 <h2>部品バーコード読み取りテスト</h2>
+<p>一番上の大きなバーコードを緑の枠に合わせてください</p>
 
-<video id="video" autoplay muted playsinline></video>
-
-<div>
-  <button id="startButton" onclick="startCamera()">カメラを起動</button>
-  <button onclick="stopCamera()">カメラを停止</button>
+<div id="cameraArea">
+  <video id="video" autoplay muted playsinline></video>
+  <div id="scanFrame"></div>
 </div>
+
+<button onclick="startCamera()">カメラを起動</button>
+<button onclick="stopCamera()">カメラを停止</button>
 
 <p>読み取ったバーコード番号</p>
 <input id="barcode" type="text" placeholder="読み取り結果" readonly>
-
 <p id="status">カメラ起動前です</p>
 
 <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js"></script>
@@ -56,21 +72,25 @@ button {
 let stream = null;
 let running = false;
 let scanning = false;
-let canvas = document.createElement("canvas");
-let context = canvas.getContext("2d", {
+
+const video = document.getElementById("video");
+const canvas = document.createElement("canvas");
+const context = canvas.getContext("2d", {
   willReadFrequently: true
 });
 
 async function startCamera() {
-  if (!window.zbarWasm) {
+  if (!window.zbarWasm ||
+      typeof zbarWasm.scanImageData !== "function") {
     document.getElementById("status").textContent =
-      "読み取りエンジンを読み込めませんでした";
+      "読み取りエンジンを読み込めません。ページを再読み込みしてください。";
     return;
   }
 
   if (running) return;
 
   try {
+    document.getElementById("barcode").value = "";
     document.getElementById("status").textContent =
       "カメラを起動しています";
 
@@ -81,13 +101,12 @@ async function startCamera() {
       }
     });
 
-    const video = document.getElementById("video");
     video.srcObject = stream;
     await video.play();
 
     running = true;
     document.getElementById("status").textContent =
-      "バーコードをカメラに映してください";
+      "緑の枠に一番上のバーコードを合わせてください";
 
     scanLoop();
 
@@ -99,41 +118,50 @@ async function startCamera() {
 
 async function scanLoop() {
   while (running) {
-    if (!scanning) {
+    if (!scanning && video.videoWidth > 0) {
       scanning = true;
 
       try {
-        const video = document.getElementById("video");
+        const sourceWidth = video.videoWidth;
+        const sourceHeight = video.videoHeight;
 
-        if (video.videoWidth > 0 && video.videoHeight > 0) {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
+        // 緑枠に対応する中央の横長領域だけを切り出す
+        const cropX = Math.floor(sourceWidth * 0.05);
+        const cropY = Math.floor(sourceHeight * 0.35);
+        const cropWidth = Math.floor(sourceWidth * 0.90);
+        const cropHeight = Math.floor(sourceHeight * 0.30);
 
-          context.drawImage(
-            video, 0, 0, canvas.width, canvas.height
-          );
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
 
-          const imageData = context.getImageData(
-            0, 0, canvas.width, canvas.height
-          );
+        context.drawImage(
+          video,
+          cropX, cropY, cropWidth, cropHeight,
+          0, 0, cropWidth, cropHeight
+        );
 
-          const symbols = await zbarWasm.scanImageData(imageData);
+        const imageData = context.getImageData(
+          0, 0, cropWidth, cropHeight
+        );
 
-          if (symbols.length > 0 && running) {
-            const value = symbols[0].decode("utf-8");
+        const symbols = await zbarWasm.scanImageData(imageData);
 
-            if (value) {
-              document.getElementById("barcode").value = value;
-              document.getElementById("status").textContent =
-                "読み取りました。番号を確認してください。";
-              stopCamera();
-              return;
-            }
-          }
+        if (symbols.length > 0 && running) {
+          const results = symbols.map(s => s.decode());
+
+          document.getElementById("barcode").value =
+            results.join(" / ");
+
+          document.getElementById("status").textContent =
+            "読み取りました。番号を確認してください。";
+
+          stopCamera();
+          return;
         }
+
       } catch (error) {
         document.getElementById("status").textContent =
-          "読み取り中：" + error.message;
+          "読み取りエラー：" + error.message;
       }
 
       scanning = false;
@@ -151,7 +179,7 @@ function stopCamera() {
     stream = null;
   }
 
-  document.getElementById("video").srcObject = null;
+  video.srcObject = null;
 }
 </script>
 
