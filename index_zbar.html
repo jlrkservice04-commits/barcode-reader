@@ -30,7 +30,7 @@ button {
 #scanFrame {
   position: absolute;
   left: 5%;
-  top: 35%;
+  top: 10%;
   width: 90%;
   height: 30%;
   border: 3px solid #00ff66;
@@ -73,6 +73,9 @@ let stream = null;
 let running = false;
 let scanning = false;
 
+let previousValue = "";
+let sameCount = 0;
+
 const video = document.getElementById("video");
 const canvas = document.createElement("canvas");
 const context = canvas.getContext("2d", {
@@ -93,6 +96,9 @@ async function startCamera() {
     document.getElementById("barcode").value = "";
     document.getElementById("status").textContent =
       "カメラを起動しています";
+
+    previousValue = "";
+    sameCount = 0;
 
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -125,9 +131,9 @@ async function scanLoop() {
         const sourceWidth = video.videoWidth;
         const sourceHeight = video.videoHeight;
 
-        // 緑枠に対応する中央の横長領域だけを切り出す
+        // 緑枠と同じ位置・大きさの画像だけを切り出す
         const cropX = Math.floor(sourceWidth * 0.05);
-        const cropY = Math.floor(sourceHeight * 0.35);
+        const cropY = Math.floor(sourceHeight * 0.10);
         const cropWidth = Math.floor(sourceWidth * 0.90);
         const cropHeight = Math.floor(sourceHeight * 0.30);
 
@@ -147,16 +153,48 @@ async function scanLoop() {
         const symbols = await zbarWasm.scanImageData(imageData);
 
         if (symbols.length > 0 && running) {
-          const results = symbols.map(s => s.decode());
 
-          document.getElementById("barcode").value =
-            results.join(" / ");
+          // 検出位置のY座標が小さいものほど上にある
+          const candidates = symbols.map(symbol => {
+            const points = symbol.points || [];
+            const topY = points.length
+              ? Math.min(...points.map(point => point.y))
+              : Infinity;
 
-          document.getElementById("status").textContent =
-            "読み取りました。番号を確認してください。";
+            return {
+              value: symbol.decode(),
+              topY: topY
+            };
+          }).filter(item => item.value);
 
-          stopCamera();
-          return;
+          candidates.sort((a, b) => a.topY - b.topY);
+
+          if (candidates.length > 0) {
+            const selected = candidates[0].value;
+
+            // 同じ番号が連続して検出された場合だけ採用
+            if (selected === previousValue) {
+              sameCount++;
+            } else {
+              previousValue = selected;
+              sameCount = 1;
+            }
+
+            document.getElementById("status").textContent =
+              "候補：" + selected +
+              " （確認 " + sameCount + "/3）";
+
+            if (sameCount >= 3) {
+              document.getElementById("barcode").value = selected;
+              document.getElementById("status").textContent =
+                "読み取り確定。番号を確認してください。";
+              stopCamera();
+              return;
+            }
+          }
+        } else {
+          previousValue = "";
+          sameCount = 0;
         }
 
       } catch (error) {
