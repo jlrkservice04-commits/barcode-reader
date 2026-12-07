@@ -52,7 +52,8 @@ input, textarea {
 
 <p>印字文字の認識結果</p>
 <textarea id="ocrText" rows="3" readonly></textarea>
-
+<p>部品番号の候補</p>
+<textarea id="candidates" rows="3" readonly></textarea>
 <p id="status">カメラ起動前です</p>
 
 <canvas id="canvas" hidden></canvas>
@@ -124,8 +125,22 @@ async function checkBarcode() {
     const result = await worker.recognize(canvas);
     const recognized = result.data.text || "";
 
-    document.getElementById("ocrText").value = recognized;
+    document.getElementById("ocrText").value = recognized;const candidates = [...new Set(
+  recognized.toUpperCase().match(
+    /[A-Z]{1,5}\+?[A-Z0-9]*\d[A-Z0-9]*|\b\d{4,}\b/g
+  ) || []
+)];
 
+document.getElementById("candidates").value =
+  candidates.join("\n");
+const candidates = [...new Set(
+  recognized.toUpperCase().match(
+    /[A-Z]{1,5}\+?[A-Z0-9]*\d[A-Z0-9]*|\b\d{4,}\b/g
+  ) || []
+)];
+
+document.getElementById("candidates").value =
+  candidates.join("\n");
     const normalizedText = recognized
       .toUpperCase()
       .replace(/\s/g, "");
