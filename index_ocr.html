@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品バーコード照合テスト</title>
+<style>
+body {
+  font-family: sans-serif;
+  padding: 12px;
+  text-align: center;
+}
+button {
+  padding: 14px;
+  margin: 8px;
+  font-size: 17px;
+}
+video {
+  width: 100%;
+  max-width: 440px;
+  background: #222;
+}
+input, textarea {
+  width: 95%;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 18px;
+  margin: 8px 0;
+}
+#status {
+  font-size: 16px;
+  margin: 15px;
+}
+</style>
+</head>
+<body>
+
+<h2>部品バーコード照合テスト</h2>
+<p>ラベル全体をカメラに映してください</p>
+
+<video id="video" autoplay muted playsinline></video>
+
+<div>
+<button onclick="startCamera()">カメラを起動</button>
+<button onclick="checkBarcode()">読み取り・照合</button>
+<button onclick="stopCamera()">カメラ停止</button>
+</div>
+
+<p>バーコードの読み取り結果</p>
+<input id="barcode" readonly>
+
+<p>印字文字の認識結果</p>
+<textarea id="ocrText" rows="3" readonly></textarea>
+
+<p id="status">カメラ起動前です</p>
+
+<canvas id="canvas" hidden></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script>
+let stream = null;
+let worker = null;
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" } }
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    document.getElementById("status").textContent =
+      "カメラ起動OK。ラベル全体を映してください。";
+
+  } catch (e) {
+    document.getElementById("status").textContent =
+      "カメラエラー：" + e.message;
+  }
+}
+
+async function checkBarcode() {
+  if (!stream || !video.videoWidth) {
+    alert("先にカメラを起動してください");
+    return;
+  }
+
+  document.getElementById("status").textContent =
+    "バーコードを読み取っています";
+
+  document.getElementById("barcode").value = "";
+  document.getElementById("ocrText").value = "";
+
+  try {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    ctx.drawImage(video, 0, 0);
+
+    const imageData = ctx.getImageData(
+      0, 0, canvas.width, canvas.height
+    );
+
+    const symbols = await zbarWasm.scanImageData(imageData);
+    const codes = [...new Set(
+      symbols.map(s => s.decode()).filter(Boolean)
+    )];
+
+    document.getElementById("status").textContent =
+      "印字文字を確認しています。少しお待ちください。";
+
+    if (!worker) {
+      worker = await Tesseract.createWorker("eng");
+    }
+
+    const result = await worker.recognize(canvas);
+    const recognized = result.data.text || "";
+
+    document.getElementById("ocrText").value = recognized;
+
+    const normalizedText = recognized
+      .toUpperCase()
+      .replace(/\s/g, "");
+
+    const matched = codes.filter(code => {
+      const normalizedCode = code.toUpperCase().replace(/\s/g, "");
+      return normalizedCode.length > 0 &&
+        normalizedText.includes(normalizedCode);
+    });
+
+    if (matched.length === 1) {
+      document.getElementById("barcode").value = matched[0];
+      document.getElementById("status").textContent =
+        "照合できました。番号を目視確認してください。";
+    } else if (matched.length > 1) {
+      document.getElementById("status").textContent =
+        "複数一致しました。今回は確定しません。";
+    } else {
+      document.getElementById("status").textContent =
+        "一致しませんでした。番号を確定していません。";
+    }
+
+  } catch (e) {
+    document.getElementById("status").textContent =
+      "読み取りエラー：" + e.message;
+  }
+}
+
+function stopCamera() {
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+  video.srcObject = null;
+}
+</script>
+
+</body>
+</html>
