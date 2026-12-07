@@ -137,12 +137,34 @@ async function readLabel() {
   try {
     statusBox.textContent = "文字を読み取っています";
 
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+ const canvas = document.createElement("canvas");
 
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(video, 0, 0);
+// カメラ映像の中央部分を切り出す
+const sourceWidth = video.videoWidth;
+const sourceHeight = video.videoHeight;
+
+const cropWidth = sourceWidth * 0.8;
+const cropHeight = sourceHeight * 0.55;
+
+const cropX = (sourceWidth - cropWidth) / 2;
+const cropY = sourceHeight * 0.2;
+
+canvas.width = cropWidth;
+canvas.height = cropHeight;
+
+const ctx = canvas.getContext("2d");
+
+ctx.drawImage(
+  video,
+  cropX,
+  cropY,
+  cropWidth,
+  cropHeight,
+  0,
+  0,
+  canvas.width,
+  canvas.height
+);
 
     if (!worker) {
       statusBox.textContent = "文字認識の準備中です";
