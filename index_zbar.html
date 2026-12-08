@@ -75,7 +75,8 @@ let scanning = false;
 
 let previousValue = "";
 let sameCount = 0;
-
+let waitingForNext = false;
+ let emptyCount = 0; 
 const video = document.getElementById("video");
 const canvas = document.createElement("canvas");
 const context = canvas.getContext("2d", {
@@ -99,7 +100,8 @@ async function startCamera() {
 
     previousValue = "";
     sameCount = 0;
-
+waitingForNext = false;
+emptyCount = 0;
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
@@ -152,27 +154,31 @@ async function scanLoop() {
 
         const symbols = await zbarWasm.scanImageData(imageData);
 
-        if (symbols.length > 0 && running) {
+        if (!running) break;
 
-          // 検出位置のY座標が小さいものほど上にある
-          const candidates = symbols.map(symbol => {
-            const points = symbol.points || [];
-            const topY = points.length
-              ? Math.min(...points.map(point => point.y))
-              : Infinity;
+        const candidates = symbols.map(symbol => {
+          const points = symbol.points || [];
+          const topY = points.length
+            ? Math.min(...points.map(point => point.y))
+            : Infinity;
 
-            return {
-              value: symbol.decode(),
-              topY: topY
-            };
-          }).filter(item => item.value);
+          return {
+            value: symbol.decode(),
+            topY: topY
+          };
+        }).filter(item => item.value);
 
-          candidates.sort((a, b) => a.topY - b.topY);
+        candidates.sort((a, b) => a.topY - b.topY);
 
-          if (candidates.length > 0) {
-            const selected = candidates[0].value;
+        if (candidates.length > 0) {
+          const selected = candidates[0].value;
+          emptyCount = 0;
 
-            // 同じ番号が連続して検出された場合だけ採用
+          if (waitingForNext) {
+            document.getElementById("status").textContent =
+              "次の部品に切り替えるため、一度カメラから外してください。";
+
+          } else {
             if (selected === previousValue) {
               sameCount++;
             } else {
@@ -186,30 +192,51 @@ async function scanLoop() {
 
             if (sameCount >= 3) {
               document.getElementById("barcode").value = selected;
+
               document.getElementById("status").textContent =
-                "読み取り確定。番号を確認してください。";
-              stopCamera();
-              return;
+                "読み取り確定。次の部品を映してください。";
+
+              waitingForNext = true;
+              previousValue = selected;
+              sameCount = 0;
+              emptyCount = 0;
             }
           }
+
         } else {
-          previousValue = "";
-          sameCount = 0;
+          if (waitingForNext) {
+            emptyCount++;
+
+            if (emptyCount >= 3) {
+              waitingForNext = false;
+              previousValue = "";
+              sameCount = 0;
+              emptyCount = 0;
+
+              document.getElementById("status").textContent =
+                "次の部品を映してください。";
+            }
+          } else {
+            previousValue = "";
+            sameCount = 0;
+          }
         }
 
       } catch (error) {
-        document.getElementById("status").textContent =
-          "読み取りエラー：" + error.message;
-      }
+        if (running) {
+          document.getElementById("status").textContent =
+            "読み取りエラー：" + error.message;
+        }
 
-      scanning = false;
+      } finally {
+        scanning = false;
+      }
     }
 
     await new Promise(resolve => setTimeout(resolve, 250));
   }
 }
-
-function stopCamera() {
+  function stopCamera() {
   running = false;
 
   if (stream) {
