@@ -281,8 +281,8 @@ scanCount++;
 document.getElementById("scanCount").textContent =
   "読み取り件数：" + scanCount + "件";
 playBeep();
-              document.getElementById("status").textContent =
-                "読み取り確定。次の部品を映してください。";
+document.getElementById("status").textContent =
+  "読み取り確定・Googleへの送信処理を実行しました。";
 
               waitingForNext = true;
               previousValue = selected;
@@ -337,7 +337,7 @@ playBeep();
 </script>
 
 <!-- Googleスプレッドシートへの送信用 -->
-<iframe name="saveFrame"></iframe>
+<iframe name="saveFrame" width="100%" height="300"></iframe>
 
 <form
   id="saveForm"
