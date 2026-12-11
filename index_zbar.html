@@ -134,6 +134,23 @@ button {
     読み取り件数：0件
   </p>
 
+<button
+  id="nextButton"
+  onclick="nextPart()"
+  disabled
+  style="
+    width: 100%;
+    padding: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    background: #198754;
+    color: white;
+    border: none;
+    border-radius: 8px;
+  "
+>
+  次の部品へ
+</button>  
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js"></script>
 
@@ -179,6 +196,20 @@ function playBeep() {
   } catch (error) {
     console.log("通知音を再生できません", error);
   }
+}
+// 次の部品へ進む
+function nextPart() {
+  document.getElementById("barcode").value = "";
+
+  document.getElementById("nextButton").disabled = true;
+
+  document.getElementById("status").textContent =
+    "次の部品をカメラにかざしてください。";
+
+  previousValue = "";
+  sameCount = 0;
+  emptyCount = 0;
+  waitingForNext = false;
 }
 // Googleスプレッドシートへバーコードを送信
 // Googleスプレッドシートへバーコードを送信
@@ -332,6 +363,8 @@ document.getElementById("status").textContent =
               previousValue = selected;
               sameCount = 0;
               emptyCount = 0;
+              document.getElementById("nextButton").disabled = false;
+document.getElementById("nextButton").textContent = "次の部品へ";
             }
           }
 
@@ -339,15 +372,12 @@ document.getElementById("status").textContent =
           if (waitingForNext) {
             emptyCount++;
 
-            if (emptyCount >= 3) {
-              waitingForNext = false;
-              previousValue = "";
-              sameCount = 0;
-              emptyCount = 0;
-
-              document.getElementById("status").textContent =
-                "次の部品を映してください。";
-            }
+if (waitingForNext) {
+  emptyCount++;
+} else {
+  previousValue = "";
+  sameCount = 0;
+}
           } else {
             previousValue = "";
             sameCount = 0;
