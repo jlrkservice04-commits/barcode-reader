@@ -148,7 +148,15 @@ function playBeep() {
     console.log("通知音を再生できません", error);
   }
 }
-async function startCamera() {
+// Googleスプレッドシートへバーコードを送信
+function sendBarcodeToSheet(barcode) {
+  document.getElementById("saveBarcode").value = barcode;
+  document.getElementById("saveForm").submit();
+
+  document.getElementById("status").textContent =
+    "読み取り完了・Googleへ送信しました";
+}
+  async function startCamera() {
   if (!window.zbarWasm ||
       typeof zbarWasm.scanImageData !== "function") {
     document.getElementById("status").textContent =
@@ -268,6 +276,7 @@ async function scanLoop() {
 
             if (sameCount >= 3) {
               document.getElementById("barcode").value = selected;
+sendBarcodeToSheet(selected);
 scanCount++;
 document.getElementById("scanCount").textContent =
   "読み取り件数：" + scanCount + "件";
@@ -327,5 +336,16 @@ playBeep();
 }
 </script>
 
+<!-- Googleスプレッドシートへの送信用 -->
+<iframe name="saveFrame" style="display:none;"></iframe>
+
+<form
+  id="saveForm"
+  method="POST"
+  action="https://script.google.com/macros/s/AKfycbz1PW7wzvqvhMzP4XpeQI40ZWEfj83QgWSs3lEw7wk3-dUkzGKZ-8-sGsuFC1p2LKk/exec"
+  target="saveFrame"
+>
+  <input type="hidden" name="barcode" id="saveBarcode">
+</form>
 </body>
 </html>
