@@ -96,13 +96,45 @@ button {
 <button onclick="startCamera()">カメラを起動</button>
 <button onclick="stopCamera()">カメラを停止</button>
 
-<div id="resultArea">
-  <p>読み取り結果</p>
-  <input id="barcode" type="text" placeholder="読み取り待ち" readonly>
-  <p id="status">カメラ起動前です</p>
-  <p id="scanCount">読み取り件数：0件</p>
-</div>
+<div id="resultArea" style="
+  border: 2px solid #198754;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+  background: #f5fff8;
+">
 
+  <p style="margin: 0 0 8px; font-size: 16px;">
+    今回読み取った部品番号
+  </p>
+
+  <input
+    id="barcode"
+    type="text"
+    placeholder="読み取り待ち"
+    readonly
+    style="
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 28px;
+      font-weight: bold;
+      padding: 12px;
+      text-align: center;
+      border: 2px solid #198754;
+      border-radius: 8px;
+      background: white;
+    "
+  >
+
+  <p id="status" style="font-size: 16px; font-weight: bold;">
+    カメラ起動前です
+  </p>
+
+  <p id="scanCount" style="font-size: 16px;">
+    読み取り件数：0件
+  </p>
+
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js"></script>
 
 <script>
