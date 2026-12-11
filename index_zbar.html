@@ -150,21 +150,24 @@ function playBeep() {
 }
 // Googleスプレッドシートへバーコードを送信
 // Googleスプレッドシートへバーコードを送信
+
+// Googleスプレッドシートへバーコードを送信
 function sendBarcodeToSheet(barcode) {
   const status = document.getElementById("status");
-  const form = document.getElementById("saveForm");
-  const barcodeInput = document.getElementById("saveBarcode");
 
-  if (!form || !barcodeInput) {
-    status.textContent = "送信エラー：フォームが見つかりません";
-    return;
-  }
+  const url =
+    "https://script.google.com/macros/s/AKfycbz1PW7wzvqvhMzP4XpeQI40ZWEfj83QgWSs3lEw7wk3-dUkzGKZ-8-sGsuFC1p2LKk/exec";
 
-  barcodeInput.value = barcode;
-  status.textContent = "Googleへ送信中：" + barcode;
+  const request = new Image();
 
-  form.submit();
+  request.src =
+    url + "?barcode=" + encodeURIComponent(barcode) +
+    "&t=" + Date.now();
+
+  status.textContent =
+    "Googleへ送信要求を出しました：" + barcode;
 }
+
   async function startCamera() {
   if (!window.zbarWasm ||
       typeof zbarWasm.scanImageData !== "function") {
