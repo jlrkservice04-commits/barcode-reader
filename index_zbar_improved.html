@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品バーコード読み取りテスト</title>
+<style>
+body {
+  font-family: sans-serif;
+  padding: 12px;
+  text-align: center;
+}
+button {
+  padding: 13px 20px;
+  margin: 8px;
+  font-size: 17px;
+}
+#cameraArea {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin: 10px auto;
+}
+
+#video {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  display: block;
+  background: #222;
+  border-radius: 8px;
+}
+#scanFrame {
+  position: absolute;
+  left: 5%;
+  top: 10%;
+  width: 90%;
+  height: 30%;
+  border: 3px solid #00ff66;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+#barcode {
+  width: 90%;
+  padding: 12px;
+  font-size: 22px;
+  margin-top: 10px;
+}
+#status {
+  font-size: 16px;
+  margin: 15px;
+}
+#resultArea {
+  max-width: 440px;
+  margin: 12px auto;
+  padding: 12px;
+  border: 2px solid #4caf50;
+  border-radius: 10px;
+  background: #f1fff1;
+  text-align: center;
+}
+
+#resultArea input {
+  width: 95%;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 24px;
+  font-weight: bold;
+  text-align: center;
+}
+
+#resultArea #status {
+  font-size: 16px;
+  font-weight: bold;
+  color: #16832b;
+  margin: 8px 0;
+}
+
+#scanCount {
+  font-size: 14px;
+  margin: 5px 0 0;
+}
+</style>
+</head>
+<body>
+
+<h2>部品バーコード読み取りテスト</h2>
+<p>一番上の大きなバーコードを緑の枠に合わせてください</p>
+
+<div id="cameraArea">
+  <video id="video" autoplay muted playsinline></video>
+  <div id="scanFrame"></div>
+</div>
+
+<button onclick="startCamera()">カメラを起動</button>
+<button onclick="stopCamera()">カメラを停止</button>
+
+<div id="resultArea" style="
+  border: 2px solid #198754;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+  background: #f5fff8;
+">
+
+  <p style="margin: 0 0 8px; font-size: 16px;">
+    今回読み取った部品番号
+  </p>
+
+  <input
+    id="barcode"
+    type="text"
+    placeholder="読み取り待ち"
+    readonly
+    style="
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 28px;
+      font-weight: bold;
+      padding: 12px;
+      text-align: center;
+      border: 2px solid #198754;
+      border-radius: 8px;
+      background: white;
+    "
+  >
+
+  <p id="status" style="font-size: 16px; font-weight: bold;">
+    カメラ起動前です
+  </p>
+
+  <p id="scanCount" style="font-size: 16px;">
+    読み取り件数：0件
+  </p>
+
+<button
+  id="nextButton"
+  onclick="nextPart()"
+  disabled
+  style="
+    width: 100%;
+    padding: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    background: #198754;
+    color: white;
+    border: none;
+    border-radius: 8px;
+  "
+>
+  次の部品へ
+</button>  
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js"></script>
+
+<script>
+let stream = null;
+let running = false;
+let scanning = false;
+
+let previousValue = "";
+let sameCount = 0;
+let waitingForNext = false;
+ let emptyCount = 0; 
+  let scanCount = 0;
+let audioContext = null;
+const video = document.getElementById("video");
+const canvas = document.createElement("canvas");
+const context = canvas.getContext("2d", {
+  willReadFrequently: true
+});
+function playBeep() {
+  try {
+    if (!audioContext) {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      audioContext = new AudioContextClass();
+    }
+
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.frequency.value = 1000;
+    gain.gain.value = 0.15;
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.15);
+  } catch (error) {
+    console.log("通知音を再生できません", error);
+  }
+}
+// 次の部品へ進む
+function nextPart() {
+  document.getElementById("barcode").value = "";
+
+  document.getElementById("nextButton").disabled = true;
+
+  document.getElementById("status").textContent =
+    "次の部品をカメラにかざしてください。";
+
+  previousValue = "";
+  sameCount = 0;
+  emptyCount = 0;
+  waitingForNext = false;
+}
+// Googleスプレッドシートへバーコードを送信
+// Googleスプレッドシートへバーコードを送信
+
+// Googleスプレッドシートへバーコードを送信
+function sendBarcodeToSheet(barcode) {
+  const status = document.getElementById("status");
+
+  const url =
+    "https://script.google.com/macros/s/AKfycbz1PW7wzvqvhMzP4XpeQI40ZWEfj83QgWSs3lEw7wk3-dUkzGKZ-8-sGsuFC1p2LKk/exec";
+
+  const request = new Image();
+
+  request.src =
+    url + "?barcode=" + encodeURIComponent(barcode) +
+    "&t=" + Date.now();
+
+  status.textContent =
+    "Googleへ送信要求を出しました：" + barcode;
+}
+
+  async function startCamera() {
+  if (!window.zbarWasm ||
+      typeof zbarWasm.scanImageData !== "function") {
+    document.getElementById("status").textContent =
+      "読み取りエンジンを読み込めません。ページを再読み込みしてください。";
+    return;
+  }
+
+  if (running) return;
+
+  try {
+  if (!audioContext) {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+  audioContext = new AudioContextClass();
+}
+
+if (audioContext.state === "suspended") {
+  await audioContext.resume();
+}
+    document.getElementById("barcode").value = "";
+    scanCount = 0;
+document.getElementById("scanCount").textContent = "読み取り件数：0件";
+    document.getElementById("status").textContent =
+      "カメラを起動しています";
+
+    previousValue = "";
+    sameCount = 0;
+waitingForNext = false;
+emptyCount = 0;
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" }
+      }
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    running = true;
+    document.getElementById("status").textContent =
+      "緑の枠に一番上のバーコードを合わせてください";
+
+    scanLoop();
+
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "カメラ起動エラー：" + error.message;
+  }
+}
+
+async function scanLoop() {
+  while (running) {
+    if (!scanning && video.videoWidth > 0) {
+      scanning = true;
+
+      try {
+        const sourceWidth = video.videoWidth;
+        const sourceHeight = video.videoHeight;
+
+        // 緑枠と同じ位置・大きさの画像だけを切り出す
+        const cropX = Math.floor(sourceWidth * 0.05);
+        const cropY = Math.floor(sourceHeight * 0.10);
+        const cropWidth = Math.floor(sourceWidth * 0.90);
+        const cropHeight = Math.floor(sourceHeight * 0.30);
+
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
+
+        context.drawImage(
+          video,
+          cropX, cropY, cropWidth, cropHeight,
+          0, 0, cropWidth, cropHeight
+        );
+
+        const imageData = context.getImageData(
+          0, 0, cropWidth, cropHeight
+        );
+
+        const symbols = await zbarWasm.scanImageData(imageData);
+
+        if (!running) break;
+
+        const candidates = symbols.map(symbol => {
+          const points = symbol.points || [];
+          const topY = points.length
+            ? Math.min(...points.map(point => point.y))
+            : Infinity;
+
+          return {
+            value: symbol.decode(),
+            topY: topY
+          };
+        }).filter(item => item.value);
+
+        candidates.sort((a, b) => a.topY - b.topY);
+
+        if (candidates.length > 0) {
+          const selected = candidates[0].value;
+          emptyCount = 0;
+
+          if (waitingForNext) {
+            document.getElementById("status").textContent =
+              "次の部品に切り替えるため、一度カメラから外してください。";
+
+          } else {
+            if (selected === previousValue) {
+              sameCount++;
+            } else {
+              previousValue = selected;
+              sameCount = 1;
+            }
+
+            document.getElementById("status").textContent =
+              "候補：" + selected +
+              " （確認 " + sameCount + "/3）";
+
+            if (sameCount >= 3) {
+              document.getElementById("barcode").value = selected;
+sendBarcodeToSheet(selected);
+scanCount++;
+document.getElementById("scanCount").textContent =
+  "読み取り件数：" + scanCount + "件";
+playBeep();
+document.getElementById("status").textContent =
+  "読み取り確定・Googleへの送信処理を実行しました。";
+
+              waitingForNext = true;
+              previousValue = selected;
+              sameCount = 0;
+              emptyCount = 0;
+              document.getElementById("nextButton").disabled = false;
+document.getElementById("nextButton").textContent = "次の部品へ";
+            }
+          }
+
+        } else {
+          if (waitingForNext) {
+            emptyCount++;
+
+if (waitingForNext) {
+  emptyCount++;
+} else {
+  previousValue = "";
+  sameCount = 0;
+}
+          } else {
+            previousValue = "";
+            sameCount = 0;
+          }
+        }
+
+      } catch (error) {
+        if (running) {
+          document.getElementById("status").textContent =
+            "読み取りエラー：" + error.message;
+        }
+
+      } finally {
+        scanning = false;
+      }
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+}
+  function stopCamera() {
+  running = false;
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+
+  video.srcObject = null;
+}
+</script>
+
+<!-- Googleスプレッドシートへの送信用 -->
+
+</html>
