@@ -311,7 +311,30 @@ async function scanLoop() {
           0, 0, cropWidth, cropHeight
         );
 
-        const symbols = await zbarWasm.scanImageData(imageData);
+    let symbols = await zbarWasm.scanImageData(imageData);
+
+// 通常の読み取りで見つからなかった場合だけ画像を補正
+if (symbols.length === 0) {
+  const pixels = imageData.data;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gray =
+      0.299 * pixels[i] +
+      0.587 * pixels[i + 1] +
+      0.114 * pixels[i + 2];
+
+    const enhanced = Math.max(
+      0,
+      Math.min(255, (gray - 128) * 1.7 + 128)
+    );
+
+    pixels[i] = enhanced;
+    pixels[i + 1] = enhanced;
+    pixels[i + 2] = enhanced;
+  }
+
+  symbols = await zbarWasm.scanImageData(imageData);
+}
 
         if (!running) break;
 
