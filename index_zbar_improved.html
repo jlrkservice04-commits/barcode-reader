@@ -314,47 +314,45 @@ const cropHeight = Math.floor(sourceHeight * 0.36);
           0, 0, cropWidth, cropHeight
         );
 
-    let symbols = await zbarWasm.scanImageData(imageData);
+// まず通常画像で読み取る
+let symbols = await zbarWasm.scanImageData(imageData);
 
-// 通常の読み取りで見つからなかった場合だけ画像を補正
-// 通常画像の読み取り結果を保持
-const normalSymbols = symbols;
+// 通常画像で読めなかった場合だけ補正する
+if (symbols.length === 0) {
 
-// 補正画像を作成
-const enhancedData = context.getImageData(
-  0, 0, cropWidth, cropHeight
-);
-const pixels = enhancedData.data;
-
-for (let i = 0; i < pixels.length; i += 4) {
-  const gray =
-    0.299 * pixels[i] +
-    0.587 * pixels[i + 1] +
-    0.114 * pixels[i + 2];
-
-  const enhanced = Math.max(
-    0,
-    Math.min(255, (gray - 128) * 2.0 + 128)
+  const enhancedData = context.getImageData(
+    0, 0, cropWidth, cropHeight
   );
 
-  pixels[i] = enhanced;
-  pixels[i + 1] = enhanced;
-  pixels[i + 2] = enhanced;
+  const pixels = enhancedData.data;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gray =
+      0.299 * pixels[i] +
+      0.587 * pixels[i + 1] +
+      0.114 * pixels[i + 2];
+
+    const enhanced = Math.max(
+      0,
+      Math.min(255, (gray - 128) * 2.0 + 128)
+    );
+
+    pixels[i] = enhanced;
+    pixels[i + 1] = enhanced;
+    pixels[i + 2] = enhanced;
+  }
+
+  symbols = await zbarWasm.scanImageData(enhancedData);
+
+  document.getElementById("status").textContent =
+    symbols.length > 0
+      ? "画像補正で候補を検出しました"
+      : "通常・補正画像ともに読み取り待ちです";
+
+} else {
+  document.getElementById("status").textContent =
+    "通常画像で候補を検出しました";
 }
-
-// 補正画像でも読み取る
-const enhancedSymbols =
-  await zbarWasm.scanImageData(enhancedData);
-
-// 通常画像で候補がなければ補正画像を採用
-symbols = normalSymbols.length > 0
-  ? normalSymbols
-  : enhancedSymbols;
-
-document.getElementById("status").textContent =
-  enhancedSymbols.length > 0
-    ? "画像補正で候補を検出しました"
-    : "通常・補正画像ともに読み取り待ちです";
 
 if (!running) break;
 
