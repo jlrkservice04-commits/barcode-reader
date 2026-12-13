@@ -315,6 +315,8 @@ async function scanLoop() {
 
 // 通常の読み取りで見つからなかった場合だけ画像を補正
 if (symbols.length === 0) {
+  document.getElementById("status").textContent =
+  "画像補正を実行中です";
   const pixels = imageData.data;
 
   for (let i = 0; i < pixels.length; i += 4) {
