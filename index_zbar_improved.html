@@ -314,31 +314,46 @@ async function scanLoop() {
     let symbols = await zbarWasm.scanImageData(imageData);
 
 // 通常の読み取りで見つからなかった場合だけ画像を補正
-if (symbols.length === 0) {
-  document.getElementById("status").textContent =
-  "画像補正を実行中です";
-  const pixels = imageData.data;
+// 通常画像の読み取り結果を保持
+const normalSymbols = symbols;
 
-  for (let i = 0; i < pixels.length; i += 4) {
-    const gray =
-      0.299 * pixels[i] +
-      0.587 * pixels[i + 1] +
-      0.114 * pixels[i + 2];
+// 補正画像を作成
+const enhancedData = context.getImageData(
+  0, 0, cropWidth, cropHeight
+);
+const pixels = enhancedData.data;
 
-    const enhanced = Math.max(
-      0,
-      Math.min(255, (gray - 128) * 1.7 + 128)
-    );
+for (let i = 0; i < pixels.length; i += 4) {
+  const gray =
+    0.299 * pixels[i] +
+    0.587 * pixels[i + 1] +
+    0.114 * pixels[i + 2];
 
-    pixels[i] = enhanced;
-    pixels[i + 1] = enhanced;
-    pixels[i + 2] = enhanced;
-  }
+  const enhanced = Math.max(
+    0,
+    Math.min(255, (gray - 128) * 1.7 + 128)
+  );
 
-  symbols = await zbarWasm.scanImageData(imageData);
+  pixels[i] = enhanced;
+  pixels[i + 1] = enhanced;
+  pixels[i + 2] = enhanced;
 }
 
-        if (!running) break;
+// 補正画像でも読み取る
+const enhancedSymbols =
+  await zbarWasm.scanImageData(enhancedData);
+
+// 通常画像で候補がなければ補正画像を採用
+symbols = normalSymbols.length > 0
+  ? normalSymbols
+  : enhancedSymbols;
+
+document.getElementById("status").textContent =
+  enhancedSymbols.length > 0
+    ? "画像補正で候補を検出しました"
+    : "通常・補正画像ともに読み取り待ちです";
+
+if (!running) break;
 
         const candidates = symbols.map(symbol => {
           const points = symbol.points || [];
