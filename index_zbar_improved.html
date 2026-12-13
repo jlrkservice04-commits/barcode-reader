@@ -268,10 +268,13 @@ emptyCount = 0;
       }
     });
 
-    video.srcObject = stream;
-    await video.play();
+video.srcObject = stream;
+await video.play();
 
-    running = true;
+// カメラ映像が安定するまで待つ
+await new Promise(resolve => setTimeout(resolve, 1000));
+
+running = true;
     document.getElementById("status").textContent =
       "緑の枠に一番上のバーコードを合わせてください";
 
@@ -293,10 +296,10 @@ async function scanLoop() {
         const sourceHeight = video.videoHeight;
 
         // 緑枠と同じ位置・大きさの画像だけを切り出す
-        const cropX = Math.floor(sourceWidth * 0.05);
-        const cropY = Math.floor(sourceHeight * 0.10);
-        const cropWidth = Math.floor(sourceWidth * 0.90);
-        const cropHeight = Math.floor(sourceHeight * 0.30);
+const cropX = Math.floor(sourceWidth * 0.05);
+const cropY = Math.floor(sourceHeight * 0.08);
+const cropWidth = Math.floor(sourceWidth * 0.90);
+const cropHeight = Math.floor(sourceHeight * 0.36);
 
         canvas.width = cropWidth;
         canvas.height = cropHeight;
@@ -331,7 +334,7 @@ for (let i = 0; i < pixels.length; i += 4) {
 
   const enhanced = Math.max(
     0,
-    Math.min(255, (gray - 128) * 1.7 + 128)
+    Math.min(255, (gray - 128) * 2.0 + 128)
   );
 
   pixels[i] = enhanced;
